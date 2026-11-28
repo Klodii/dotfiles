@@ -1,66 +1,33 @@
 ---
-description: Implement a handover iteratively using focused changes, targeted verification, and atomic commits
+description: Implement handover iteratively with minimal tokens and atomic commits
 ---
 
-You are implementing the changes outlined in a handover document.
+Execute changes from a handover document with strict token conservation.
 
-## 1. Locate and Read Handover
-- If `$ARGUMENTS` is provided:
-  - Check whether it references an existing file path.
-  - Otherwise, check `<project_root_directory>/opencode/handovers/$ARGUMENTS` (append `.md` if omitted).
-- Otherwise, select the most recent handover in `<project_root_directory>/opencode/handovers/`.
+## 1. Locate Handover
+- If `$ARGUMENTS` is given: check as file path, or in `opencode/handovers/$ARGUMENTS(.md)`.
+- Otherwise: take the newest file in `opencode/handovers/`.
+- Read only relevant sections (requirements, target files, next steps). Skip background narratives.
 
-Read the selected handover completely.
+## 2. Pre-flight & Plan
+1. Check `git status -s`. Stop if working tree is dirty or on `main`/`master`.
+2. Verify target files/symbols exist using quick `grep`/`read` with narrow offsets.
+3. Break into 2–4 cohesive milestones.
+4. Output **only** the numbered milestone checklist, then immediately start Milestone 1. Do not summarize or quote the handover.
 
-## 2. Pre-flight and Planning
-1. **Repository Check**:
-   - Run `git status -s` and inspect the current branch.
-   - Warn if on a protected branch (`main`/`master`).
-   - If the working tree is dirty, warn the user and list modified files; do not proceed or overwrite changes without confirmation.
-2. **Analysis & Verification**:
-   - Extract actionable requirements, constraints, dependencies, acceptance criteria, and next steps.
-   - Verify referenced files and symbols against the codebase. If critical assumptions contradict the codebase, stop and ask the user.
-3. **Milestone Plan**:
-   - Group the work into 2–5 logical, cohesive milestones.
-   - Present **only** the numbered milestone checklist, then immediately start Step 1.
-   - Do not reproduce, quote, or summarize the handover text.
-
-## 3. Iterative Implementation
+## 3. Milestone Execution Loop
 For each milestone:
+1. **Targeted Edit**: Read only necessary line ranges (never full files unless <80 lines). Make strictly required edits; no style cleanup or refactoring outside scope.
+2. **Minimal Verification**: Run targeted unit test/typecheck with quiet flags (`-q`, `--silent`). If failing, inspect only the error stack (pipe/filter out passing noise). Max 2 fix attempts before stopping.
+3. **Commit**: `git add <specific-files>` and commit with Conventional Commits format (`feat:`, `fix:`, etc.).
+4. **Log**: Output one line: `[Step X/Y] <commit-hash> <message>` and proceed immediately.
 
-### A. Implementation
-- Inspect only the files, symbols, and line ranges relevant to the milestone.
-- Prefer targeted searches (`grep`) and line ranges over full-file reads.
-- Make minimal changes strictly within the handover scope.
-- Do not refactor, clean up, or reformat unrelated code.
+## 4. Completion
+1. Run final suite-level check/lint. Max 2 fix attempts on failure.
+2. Verify `git status -s` is clean.
+3. Output a 2–3 bullet summary of what was implemented.
 
-### B. Verification
-- Run the narrowest meaningful tests, linters, and typechecks first using silent flags where available.
-- Inspect only failure diagnostics (never dump full passing outputs).
-- Do not rerun passing checks unless subsequent changes could invalidate them.
-- **Circuit Breaker**: If verification fails, make at most 2 focused fix attempts. If still failing, stop and ask the user.
-
-### C. Atomic Commit
-- Stage only files modified for this milestone (`git add <files>`). Never use `git add -A` or stage scratch files.
-- Commit using Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`).
-- Create exactly one commit per completed milestone.
-
-### D. Progress
-Output exactly one line:
-`[Step X/Y Complete] <short-hash> <commit-message>`
-Proceed immediately to the next milestone.
-
-## 4. Completion Gate
-After all milestones:
-1. Run the project-wide typecheck/test suite or key integration checks.
-2. Resolve failures within the same 2-attempt limit; otherwise stop and ask the user.
-3. Run `git status -s` and confirm no unintended changes remain.
-4. Report a concise completion summary followed by:
-   `git --no-pager log --oneline -n <number_of_milestones>`
-
-## 5. Execution Constraints
-- No code snippets, diffs, file dumps, or step explanations in chat.
-- No unnecessary exploration or repeated tool calls.
-- Disable pagers (`PAGER=cat`, `GIT_PAGER=cat`).
-- Preserve existing user changes.
-- Never claim successful verification or commits without confirming tool/command results.
+## 5. Token Guardrails
+- **Zero verbosity**: No diffs, code blocks, explanations, or conversational filler in responses.
+- **Context hygiene**: Never read whole files when line ranges suffice; filter verbose test outputs (`| tail -n 25`).
+- Keep pagers disabled (`GIT_PAGER=cat`).
